@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F1419" />
+  <title>Cloud Whisper</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0F1419;
+      --surface: #1A222C;
+      --surface-light: #24303E;
+      --text: #FFFFFF;
+      --text-muted: #94A3B8;
+      --cyan: #00D4FF;
+      --cyan-dark: #0095B3;
+      --danger: #EF4444;
+    }
+    body.amoled {
+      --bg: #000000;
+      --surface: #111111;
+      --surface-light: #1C1C1C;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      padding-bottom: 130px;
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; position: sticky; top: 0; background: var(--bg); z-index: 10;
+    }
+    .header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+    .header-actions { display: flex; gap: 12px; }
+    .icon-btn {
+      background: var(--surface); border: none; color: var(--text);
+      width: 38px; height: 38px; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; cursor: pointer; font-size: 16px;
+    }
+    .search-bar {
+      margin: 0 20px 16px; display: none;
+    }
+    .search-bar input {
+      width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--surface-light);
+      background: var(--surface); color: var(--text); font-size: 15px; outline: none;
+    }
+    .section-title { font-size: 15px; font-weight: 600; color: var(--text-muted); margin: 8px 20px 12px; text-transform: uppercase; letter-spacing: 0.8px; }
+    
+    /* Continue Listening Card */
+    .continue-card {
+      margin: 0 20px 24px; background: var(--surface); border-radius: 16px; padding: 14px;
+      display: flex; align-items: center; gap: 14px; cursor: pointer;
+    }
+    .continue-cover { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--surface-light); }
+    .continue-info { flex: 1; min-width: 0; }
+    .continue-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .continue-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+    .mini-progress { height: 4px; background: var(--surface-light); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+    .mini-progress-fill { height: 100%; background: var(--cyan); width: 35%; }
+    .play-circle {
+      width: 44px; height: 44px; border-radius: 50%; background: var(--cyan); color: #000;
+      border: none; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;
+    }
+
+    /* Book Grid */
+    .grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 0 20px;
+    }
+    .book-card {
+      background: var(--surface); border-radius: 14px; overflow: hidden; position: relative; cursor: pointer;
+    }
+    .book-cover { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--surface-light); display: block; }
+    .save-btn {
+      position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(15, 20, 25, 0.75); border: none; color: #FFF; font-size: 15px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(4px);
+    }
+    .save-btn.saved { color: var(--cyan); }
+    .book-meta { padding: 10px 12px; }
+    .book-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .book-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Book Detail View */
+    .detail-hero {
+      position: relative; padding: 20px; text-align: center; overflow: hidden;
+    }
+    .detail-blur {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      filter: blur(28px) brightness(0.4); z-index: -1; transform: scale(1.2);
+    }
+    .detail-top { display: flex; justify-content: space-between; margin-bottom: 16px; }
+    .detail-cover { width: 150px; height: 150px; border-radius: 16px; object-fit: cover; box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
+    .detail-title { font-size: 20px; font-weight: 700; margin-top: 14px; }
+    .range-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 14px 20px; scrollbar-width: none; }
+    .range-pill {
+      padding: 8px 14px; border-radius: 20px; background: var(--surface); color: var(--text-muted);
+      font-size: 13px; font-weight: 600; border: none; white-space: nowrap; cursor: pointer;
+    }
+    .range-pill.active { background: var(--cyan); color: #000; }
+    .ep-list { padding: 0 20px; }
+    .ep-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 12px; border-bottom: 1px solid var(--surface-light); cursor: pointer;
+    }
+    .ep-item.playing { background: rgba(0, 212, 255, 0.08); border-radius: 10px; border-bottom-color: transparent; }
+    .ep-name { font-size: 15px; font-weight: 500; }
+    .ep-status { font-size: 12px; color: var(--cyan); }
+
+    /* Fullscreen Now Playing View */
+    #player-view {
+      position: fixed; inset: 0; background: var(--bg); z-index: 100;
+      display: flex; flex-direction: column; padding: 20px;
+      transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    #player-view.open { transform: translateY(0); }
+    .player-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .player-label { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; color: var(--text-muted); }
+    .player-art-wrap { flex: 1; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
+    .player-art { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 20px; object-fit: cover; box-shadow: 0 16px 40px rgba(0,0,0,0.6); }
+    .player-info { text-align: center; margin-bottom: 20px; }
+    .player-ep { font-size: 22px; font-weight: 700; }
+    .player-book { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+    
+    /* Progress bar */
+    .seek-wrap { margin-bottom: 24px; }
+    input[type="range"] {
+      -webkit-appearance: none; width: 100%; height: 5px; background: var(--surface-light);
+      border-radius: 3px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--cyan); cursor: pointer;
+    }
+    .time-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+    /* Controls */
+    .controls-row {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; position: relative;
+    }
+    .ctrl-btn {
+      background: none; border: none; color: var(--text); font-size: 24px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none; -webkit-user-select: none;
+    }
+    .skip-btn {
+      width: 52px; height: 52px; border-radius: 50%; background: var(--surface); font-size: 13px; font-weight: 700; color: var(--text);
+    }
+    .play-main {
+      width: 68px; height: 68px; border-radius: 50%; background: var(--cyan); color: #000;
+      font-size: 28px; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Long-Press Skip Slider Popup */
+    .skip-popup {
+      position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+      width: 90%; background: var(--surface-light); padding: 14px 16px; border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6); display: none; z-index: 120; text-align: center;
+    }
+    .skip-popup.show { display: block; }
+    .skip-popup-title { font-size: 13px; color: var(--cyan); font-weight: 600; margin-bottom: 10px; }
+
+    /* Speed Pills */
+    .speed-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 26px; }
+    .speed-pill {
+      flex: 1; padding: 8px 0; border-radius: 20px; border: 1px solid var(--surface-light);
+      background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .speed-pill.active { background: var(--cyan); color: #000; border-color: var(--cyan); }
+
+    /* Player Bottom Bar */
+    .player-footer { display: flex; justify-content: space-around; color: var(--text-muted); font-size: 12px; }
+    .footer-action { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; background: none; border: none; color: inherit; }
+
+    /* Mini Player */
+    #mini-player {
+      position: fixed; bottom: 68px; left: 12px; right: 12px; background: var(--surface-light);
+      border-radius: 14px; padding: 10px 12px; display: none; align-items: center; gap: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45); z-index: 50; cursor: pointer;
+    }
+    #mini-player.show { display: flex; }
+    .mini-art { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
+    .mini-meta { flex: 1; min-width: 0; }
+    .mini-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: var(--surface);
+      display: flex; justify-content: space-around; align-items: center; border-top: 1px solid var(--surface-light); z-index: 40;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      color: var(--text-muted); font-size: 11px; font-weight: 600; background: none; border: none; cursor: pointer;
+    }
+    .nav-item.active { color: var(--cyan); }
+
+    /* Settings List */
+    .settings-group { margin: 16px 20px; background: var(--surface); border-radius: 14px; overflow: hidden; }
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px; border-bottom: 1px solid var(--surface-light);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 15px; font-weight: 500; }
+    .setting-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .btn-cyan {
+      background: var(--cyan); color: #000; border: none; padding: 8px 14px;
+      border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .btn-outline {
+      background: transparent; color: var(--danger); border: 1px solid var(--danger);
+      padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .toggle { width: 44px; height: 24px; accent-color: var(--cyan); cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <!-- HOME VIEW -->
+  <div id="home-view" class="view active">
+    <div class="header">
+      <h1>Cloud Whisper</h1>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="toggleSearch()" title="Search">🔍</button>
+        <button class="icon-btn" onclick="syncDrive(true)" title="Sync Drive">🔄</button>
+      </div>
+    </div>
+    <div class="search-bar" id="search-bar">
+      <input type="text" id="search-input" placeholder="Search audiobooks..." oninput="renderBooks()" />
+    </div>
+
+    <div id="continue-section" style="display:none;">
+      <div class="section-title">Continue Listening</div>
+      <div class="continue-card" onclick="openFullPlayer()">
+        <img id="cont-cover" class="continue-cover" src="" alt="" />
+        <div class="continue-info">
+          <div class="continue-title" id="cont-title">Episode</div>
+          <div class="continue-sub" id="cont-book">Audiobook</div>
+          <div class="mini-progress"><div class="mini-progress-fill" id="cont-progress"></div></div>
+        </div>
+        <button class="play-circle" onclick="event.stopPropagation(); togglePlayPause();" id="cont-play-btn">▶</button>
+      </div>
+    </div>
+
+    <div class="section-title">All Audiobooks</div>
+    <div class="grid" id="home-grid"></div>
+  </div>
+
+  <!-- LIBRARY VIEW -->
+  <div id="library-view" class="view">
+    <div class="header"><h1>Saved Library</h1></div>
+    <div class="grid" id="library-grid"></div>
+  </div>
+
+  <!-- HISTORY VIEW -->
+  <div id="history-view" class="view">
+    <div class="header"><h1>History</h1></div>
+    <div class="ep-list" id="history-list"></div>
+  </div>
+
+  <!-- SETTINGS VIEW -->
+  <div id="settings-view" class="view">
+    <div class="header"><h1>Settings</h1></div>
+    <div class="settings-group">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Google Drive Sync</div>
+          <div class="setting-desc" id="sync-status">Ready to sync</div>
+        </div>
+        <button class="btn-cyan" onclick="syncDrive(true)">Sync Now</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Google Drive API URL</div>
+          <div class="setting-desc">Apps Script Web App URL</div>
+        </div>
+        <button class="btn-cyan" onclick="configureApiUrl()">Set URL</button>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Default Playback Speed</div>
+          <div class="setting-desc">Applied when starting a new episode</div>
+        </div>
+        <select id="set-speed" onchange="saveSettings()" style="background:var(--surface-light);color:#fff;border:none;padding:6px 10px;border-radius:8px;">
+          <option value="1">1x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+          <option value="2.5">2.5x</option>
+          <option value="3">3x</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Auto-Play Next Episode</div>
+          <div class="setting-desc">Seamlessly continue across folders</div>
+        </div>
+        <input type="checkbox" class="toggle" id="set-autonext" onchange="saveSettings()" checked />
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Rewind on Resume (4s)</div>
+          <div class="setting-desc">Jump back slightly after pausing</div>
+        </div>
+        <input type="checkbox" class="toggle" id="set-rewind" onchange="saveSettings()" checked />
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Pure Black (AMOLED)</div>
+          <div class="setting-desc">Darker background for night listening</div>
+        </div>
+        <input type="checkbox" class="toggle" id="set-amoled" onchange="saveSettings()" />
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Skip Interval Backup</div>
+          <div class="setting-desc" id="set-skip-desc">Back: 15s | Forward: 30s</div>
+        </div>
+        <button class="btn-cyan" onclick="resetSkips()">Reset</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Reset History & Progress</div>
+          <div class="setting-desc">Clear saved positions locally</div>
+        </div>
+        <button class="btn-outline" onclick="clearAllData()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOK DETAIL VIEW -->
+  <div id="detail-view" class="view">
+    <div class="detail-hero">
+      <div class="detail-blur" id="detail-blur"></div>
+      <div class="detail-top">
+        <button class="icon-btn" onclick="switchTab('home')">←</button>
+        <button class="icon-btn" id="detail-save-btn" onclick="toggleSaveCurrentBook()">🔖</button>
+      </div>
+      <img id="detail-cover" class="detail-cover" src="" alt="" />
+      <div class="detail-title" id="detail-title">Book Title</div>
+    </div>
+    <div class="range-tabs" id="range-tabs"></div>
+    <div class="ep-list" id="ep-list"></div>
+  </div>
+
+  <!-- FULLSCREEN PLAYER -->
+  <div id="player-view">
+    <div class="player-top">
+      <button class="icon-btn" onclick="closeFullPlayer()">⌄</button>
+      <div class="player-label">NOW PLAYING</div>
+      <button class="icon-btn" onclick="toggleSleepTimer()">🌙</button>
+    </div>
+    <div class="player-art-wrap">
+      <img id="player-art" class="player-art" src="" alt="" />
+    </div>
+    <div class="player-info">
+      <div class="player-ep" id="player-ep">Ep 1</div>
+      <div class="player-book" id="player-book">Audiobook</div>
+    </div>
+    <div class="seek-wrap">
+      <input type="range" id="seek-bar" min="0" max="100" value="0" oninput="onSeekInput()" />
+      <div class="time-row">
+        <span id="time-cur">0:00</span>
+        <span id="time-dur">0:00</span>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="skip-popup" id="skip-popup">
+        <div class="skip-popup-title" id="skip-popup-title">Adjust Skip: 30s</div>
+        <input type="range" id="skip-slider" min="10" max="50" value="30" oninput="onSkipSliderChange(this.value)" onchange="hideSkipPopupDelayed()" />
+      </div>
+
+      <button class="ctrl-btn" onclick="prevEpisode()">⏮</button>
+      <button class="ctrl-btn skip-btn" id="btn-skip-back"
+              onmousedown="startHold('back')" ontouchstart="startHold('back')"
+              onmouseup="endHold('back')" ontouchend="endHold('back')"
+              onclick="skipAudio('back')">-15s</button>
+      <button class="play-main" id="player-play-btn" onclick="togglePlayPause()">▶</button>
+      <button class="ctrl-btn skip-btn" id="btn-skip-fwd"
+              onmousedown="startHold('fwd')" ontouchstart="startHold('fwd')"
+              onmouseup="endHold('fwd')" ontouchend="endHold('fwd')"
+              onclick="skipAudio('fwd')">+30s</button>
+      <button class="ctrl-btn" onclick="nextEpisode()">⏭</button>
+    </div>
+
+    <div class="speed-row">
+      <button class="speed-pill active" onclick="setSpeed(1)">1x</button>
+      <button class="speed-pill" onclick="setSpeed(1.5)">1.5x</button>
+      <button class="speed-pill" onclick="setSpeed(2)">2x</button>
+      <button class="speed-pill" onclick="setSpeed(2.5)">2.5x</button>
+      <button class="speed-pill" onclick="setSpeed(3)">3x</button>
+    </div>
+
+    <div class="player-footer">
+      <button class="footer-action" onclick="toggleSleepTimer()"><span>🌙</span><span id="sleep-label">Sleep Timer</span></button>
+      <button class="footer-action" onclick="openCurrentBookDetail()"><span>☰</span><span>Chapter List</span></button>
+    </div>
+  </div>
+
+  <!-- MINI PLAYER -->
+  <div id="mini-player" onclick="openFullPlayer()">
+    <img id="mini-art" class="mini-art" src="" alt="" />
+    <div class="mini-meta">
+      <div class="mini-title" id="mini-title">Episode</div>
+      <div class="mini-sub" id="mini-sub">Book</div>
+    </div>
+    <button class="play-circle" style="width:36px;height:36px;font-size:15px;" id="mini-play-btn" onclick="event.stopPropagation(); togglePlayPause();">▶</button>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span>Home</button>
+    <button class="nav-item" id="nav-library" onclick="switchTab('library')"><span>🔖</span>Library</button>
+    <button class="nav-item" id="nav-history" onclick="switchTab('history')"><span>🕒</span>History</button>
+    <button class="nav-item" id="nav-settings" onclick="switchTab('settings')"><span>⚙️</span>Settings</button>
+  </nav>
+
+  <audio id="audio"></audio>
+
+  <script>
+    const audio = document.getElementById('audio');
+    let books = JSON.parse(localStorage.getItem('cw_books') || '[]');
+    let savedIds = JSON.parse(localStorage.getItem('cw_saved') || '[]');
+    let historyList = JSON.parse(localStorage.getItem('cw_history') || '[]');
+    let progressMap = JSON.parse(localStorage.getItem('cw_progress') || '{}');
+    let settings = JSON.parse(localStorage.getItem('cw_settings') || JSON.stringify({
+      apiUrl: '', speed: 1, autoNext: true, rewind: true, amoled: false, skipBack: 15, skipFwd: 30
+    }));
+
+    let currentBook = null;
+    let currentEpIndex = 0;
+    let detailBook = null;
+    let activeRangeIndex = 0;
+    let sleepTimerId = null;
+    let holdTimer = null;
+    let holdTarget = null;
+    let didLongPress = false;
+
+    // Apply initial settings
+    function applySettingsUI() {
+      document.body.classList.toggle('amoled', settings.amoled);
+      document.getElementById('set-speed').value = settings.speed;
+      document.getElementById('set-autonext').checked = settings.autoNext;
+      document.getElementById('set-rewind').checked = settings.rewind;
+      document.getElementById('set-amoled').checked = settings.amoled;
+      document.getElementById('btn-skip-back').textContent = `-${settings.skipBack}s`;
+      document.getElementById('btn-skip-fwd').textContent = `+${settings.skipFwd}s`;
+      document.getElementById('set-skip-desc').textContent = `Back: ${settings.skipBack}s | Forward: ${settings.skipFwd}s`;
+    }
+
+    function saveSettings() {
+      settings.speed = parseFloat(document.getElementById('set-speed').value);
+      settings.autoNext = document.getElementById('set-autonext').checked;
+      settings.rewind = document.getElementById('set-rewind').checked;
+      settings.amoled = document.getElementById('set-amoled').checked;
+      localStorage.setItem('cw_settings', JSON.stringify(settings));
+      applySettingsUI();
+    }
+
+    function configureApiUrl() {
+      const url = prompt('Paste your Google Apps Script Web App URL:', settings.apiUrl || '');
+      if (url !== null) {
+        settings.apiUrl = url.trim();
+        localStorage.setItem('cw_settings', JSON.stringify(settings));
+        if (settings.apiUrl) syncDrive(true);
+      }
+    }
+
+    async function syncDrive(manual = false) {
+      if (!settings.apiUrl) {
+        if (manual) configureApiUrl();
+        return;
+      }
+      document.getElementById('sync-status').textContent = 'Syncing with Google Drive...';
+      try {
+        const res = await fetch(settings.apiUrl + '?action=list');
+        const data = await res.json();
+        if (data && Array.isArray(data.books)) {
+          books = data.books;
+          localStorage.setItem('cw_books', JSON.stringify(books));
+          document.getElementById('sync-status').textContent = `Synced ${books.length} books`;
+          renderBooks();
+        }
+      } catch (err) {
+        document.getElementById('sync-status').textContent = 'Sync failed — check URL/connection';
+      }
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(tab + '-view').classList.add('active');
+      const navBtn = document.getElementById('nav-' + tab);
+      if (navBtn) navBtn.classList.add('active');
+      if (tab === 'library') renderLibrary();
+      if (tab === 'history') renderHistory();
+    }
+
+    function toggleSearch() {
+      const sb = document.getElementById('search-bar');
+      sb.style.display = sb.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function renderBooks() {
+      const q = (document.getElementById('search-input').value || '').toLowerCase();
+      const grid = document.getElementById('home-grid');
+      grid.innerHTML = '';
+      const filtered = books.filter(b => b.title.toLowerCase().includes(q));
+      if (!filtered.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:32px 0;">No audiobooks synced yet.<br>Open Settings to connect your Google Drive URL.</div>';
+        return;
+      }
+      filtered.forEach(book => {
+        const isSaved = savedIds.includes(book.id);
+        const card = document.createElement('div');
+        card.className = 'book-card';
+        card.onclick = () => openBookDetail(book);
+        card.innerHTML = `
+          <img class="book-cover" src="${book.cover || ''}" alt="" />
+          <button class="save-btn ${isSaved ? 'saved' : ''}" onclick="event.stopPropagation(); toggleSave('${book.id}')">${isSaved ? '★' : '☆'}</button>
+          <div class="book-meta">
+            <div class="book-title">${book.title}</div>
+            <div class="book-sub">${book.episodes.length} episodes</div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderLibrary() {
+      const grid = document.getElementById('library-grid');
+      grid.innerHTML = '';
+      const savedBooks = books.filter(b => savedIds.includes(b.id));
+      if (!savedBooks.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;color:var(--text-muted);text-align:center;padding:32px 0;">Tap the star icon on any book to save it here.</div>';
+        return;
+      }
+      savedBooks.forEach(book => {
+        const card = document.createElement('div');
+        card.className = 'book-card';
+        card.onclick = () => openBookDetail(book);
+        card.innerHTML = `
+          <img class="book-cover" src="${book.cover || ''}" alt="" />
+          <button class="save-btn saved" onclick="event.stopPropagation(); toggleSave('${book.id}'); renderLibrary();">★</button>
+          <div class="book-meta">
+            <div class="book-title">${book.title}</div>
+            <div class="book-sub">${book.episodes.length} episodes</div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    function toggleSave(id) {
+      if (savedIds.includes(id)) savedIds = savedIds.filter(x => x !== id);
+      else savedIds.push(id);
+      localStorage.setItem('cw_saved', JSON.stringify(savedIds));
+      renderBooks();
+      if (detailBook && detailBook.id === id) {
+        document.getElementById('detail-save-btn').textContent = savedIds.includes(id) ? '★' : '☆';
+      }
+    }
+    function toggleSaveCurrentBook() { if (detailBook) toggleSave(detailBook.id); }
+
+    function openBookDetail(book) {
+      detailBook = book;
+      document.getElementById('detail-blur').style.backgroundImage = `url('${book.cover || ''}')`;
+      document.getElementById('detail-cover').src = book.cover || '';
+      document.getElementById('detail-title').textContent = book.title;
+      document.getElementById('detail-save-btn').textContent = savedIds.includes(book.id) ? '★' : '☆';
+
+      const total = book.episodes.length;
+      const chunkSize = 50;
+      const chunks = Math.ceil(total / chunkSize);
+      const last = progressMap[book.id];
+      activeRangeIndex = last ? Math.floor(last.index / chunkSize) : 0;
+
+      const tabs = document.getElementById('range-tabs');
+      tabs.innerHTML = '';
+      for (let i = 0; i < chunks; i++) {
+        const start = i * chunkSize + 1;
+        const end = Math.min((i + 1) * chunkSize, total);
+        const btn = document.createElement('button');
+        btn.className = 'range-pill' + (i === activeRangeIndex ? ' active' : '');
+        btn.textContent = `${start}-${end}`;
+        btn.onclick = () => { activeRangeIndex = i; renderEpisodes(); };
+        tabs.appendChild(btn);
+      }
+      renderEpisodes();
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('detail-view').classList.add('active');
+    }
+
+    function renderEpisodes() {
+      const list = document.getElementById('ep-list');
+      list.innerHTML = '';
+      const chunkSize = 50;
+      const start = activeRangeIndex * chunkSize;
+      const end = Math.min(start + chunkSize, detailBook.episodes.length);
+      document.querySelectorAll('.range-pill').forEach((p, idx) => p.classList.toggle('active', idx === activeRangeIndex));
+
+      for (let i = start; i < end; i++) {
+        const ep = detailBook.episodes[i];
+        const isCurrent = currentBook && currentBook.id === detailBook.id && currentEpIndex === i;
+        const row = document.createElement('div');
+        row.className = 'ep-item' + (isCurrent ? ' playing' : '');
+        row.onclick = () => playEpisode(detailBook, i, true);
+        row.innerHTML = `<div class="ep-name">${ep.title}</div><div class="ep-status">${isCurrent ? 'Playing' : '▶'}</div>`;
+        list.appendChild(row);
+      }
+    }
+
+    function openCurrentBookDetail() {
+      if (currentBook) { closeFullPlayer(); openBookDetail(currentBook); }
+    }
+
+    function playEpisode(book, index, openPlayer = false) {
+      currentBook = book;
+      currentEpIndex = index;
+      const ep = book.episodes[index];
+      audio.src = ep.url;
+      audio.playbackRate = settings.speed;
+
+      const saved = progressMap[book.id];
+      if (saved && saved.index === index && saved.time > 0) {
+        audio.currentTime = saved.time;
+      }
+
+      document.getElementById('player-art').src = book.cover || '';
+      document.getElementById('player-ep').textContent = ep.title;
+      document.getElementById('player-book').textContent = book.title;
+      document.getElementById('mini-art').src = book.cover || '';
+      document.getElementById('mini-title').textContent = ep.title;
+      document.getElementById('mini-sub').textContent = book.title;
+      document.getElementById('mini-player').classList.add('show');
+
+      document.getElementById('continue-section').style.display = 'block';
+      document.getElementById('cont-cover').src = book.cover || '';
+      document.getElementById('cont-title').textContent = ep.title;
+      document.getElementById('cont-book').textContent = book.title;
+
+      setSpeedUI(settings.speed);
+      audio.play().catch(() => {});
+      updatePlayButtons(true);
+      addToHistory(book, ep);
+      if (openPlayer) openFullPlayer();
+    }
+
+    function togglePlayPause() {
+      if (!audio.src) return;
+      if (audio.paused) {
+        if (settings.rewind && audio.currentTime > 4) audio.currentTime -= 4;
+        audio.play().catch(() => {});
+        updatePlayButtons(true);
+      } else {
+        audio.pause();
+        updatePlayButtons(false);
+      }
+    }
+
+    function updatePlayButtons(playing) {
+      const icon = playing ? '❚❚' : '▶';
+      document.getElementById('player-play-btn').textContent = icon;
+      document.getElementById('mini-play-btn').textContent = icon;
+      document.getElementById('cont-play-btn').textContent = icon;
+    }
+
+    function setSpeed(s) {
+      audio.playbackRate = s;
+      setSpeedUI(s);
+    }
+    function setSpeedUI(s) {
+      document.querySelectorAll('.speed-pill').forEach(p => {
+        p.classList.toggle('active', parseFloat(p.textContent) === s);
+      });
+    }
+
+    // Long-press skip slider (10s to 50s)
+    function startHold(dir) {
+      didLongPress = false;
+      holdTarget = dir;
+      holdTimer = setTimeout(() => {
+        didLongPress = true;
+        const val = dir === 'back' ? settings.skipBack : settings.skipFwd;
+        document.getElementById('skip-slider').value = val;
+        document.getElementById('skip-popup-title').textContent = `Adjust ${dir === 'back' ? 'Rewind' : 'Forward'}: ${val}s`;
+        document.getElementById('skip-popup').classList.add('show');
+      }, 450);
+    }
+    function endHold() { clearTimeout(holdTimer); }
+    function onSkipSliderChange(val) {
+      val = parseInt(val, 10);
+      if (holdTarget === 'back') settings.skipBack = val;
+      else settings.skipFwd = val;
+      document.getElementById('skip-popup-title').textContent = `Adjust ${holdTarget === 'back' ? 'Rewind' : 'Forward'}: ${val}s`;
+      localStorage.setItem('cw_settings', JSON.stringify(settings));
+      applySettingsUI();
+    }
+    function hideSkipPopupDelayed() {
+      setTimeout(() => document.getElementById('skip-popup').classList.remove('show'), 900);
+    }
+    function skipAudio(dir) {
+      if (didLongPress) { didLongPress = false; return; }
+      const sec = dir === 'back' ? -settings.skipBack : settings.skipFwd;
+      audio.currentTime = Math.max(0, Math.min(audio.duration || 0, audio.currentTime + sec));
+    }
+
+    function prevEpisode() { if (currentBook && currentEpIndex > 0) playEpisode(currentBook, currentEpIndex - 1); }
+    function nextEpisode() { if (currentBook && currentEpIndex + 1 < currentBook.episodes.length) playEpisode(currentBook, currentEpIndex + 1); }
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      const pct = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('seek-bar').value = pct;
+      document.getElementById('cont-progress').style.width = pct + '%';
+      document.getElementById('time-cur').textContent = fmtTime(audio.currentTime);
+      document.getElementById('time-dur').textContent = fmtTime(audio.duration);
+      if (currentBook) {
+        progressMap[currentBook.id] = { index: currentEpIndex, time: audio.currentTime };
+        localStorage.setItem('cw_progress', JSON.stringify(progressMap));
+      }
+    });
+
+    audio.addEventListener('ended', () => {
+      if (settings.autoNext && currentBook && currentEpIndex + 1 < currentBook.episodes.length) {
+        playEpisode(currentBook, currentEpIndex + 1);
+      } else {
+        updatePlayButtons(false);
+      }
+    });
+
+    function onSeekInput() {
+      if (audio.duration) audio.currentTime = (document.getElementById('seek-bar').value / 100) * audio.duration;
+    }
+
+    function fmtTime(s) {
+      const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+      return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+    }
+
+    function toggleSleepTimer() {
+      if (sleepTimerId) {
+        clearTimeout(sleepTimerId); sleepTimerId = null;
+        document.getElementById('sleep-label').textContent = 'Sleep Timer';
+        alert('Sleep timer cancelled.');
+        return;
+      }
+      const mins = prompt('Pause playback after how many minutes?', '30');
+      if (mins && !isNaN(mins) && mins > 0) {
+        document.getElementById('sleep-label').textContent = `${mins}m Timer`;
+        sleepTimerId = setTimeout(() => {
+          audio.pause(); updatePlayButtons(false);
+          sleepTimerId = null;
+          document.getElementById('sleep-label').textContent = 'Sleep Timer';
+        }, mins * 60000);
+      }
+    }
+
+    function addToHistory(book, ep) {
+      historyList.unshift({ bookTitle: book.title, epTitle: ep.title, time: new Date().toLocaleTimeString() });
+      historyList = historyList.slice(0, 50);
+      localStorage.setItem('cw_history', JSON.stringify(historyList));
+    }
+    function renderHistory() {
+      const el = document.getElementById('history-list');
+      el.innerHTML = historyList.length ? historyList.map(h => `<div class="ep-item"><div><div class="ep-name">${h.epTitle}</div><div class="book-sub">${h.bookTitle}</div></div><div class="ep-status">${h.time}</div></div>`).join('') : '<div style="text-align:center;color:var(--text-muted);padding:32px;">No listening history yet.</div>';
+    }
+
+    function resetSkips() {
+      settings.skipBack = 15; settings.skipFwd = 30;
+      localStorage.setItem('cw_settings', JSON.stringify(settings));
+      applySettingsUI();
+    }
+    function clearAllData() {
+      if (confirm('Clear saved listening history and progress?')) {
+        historyList = []; progressMap = {};
+        localStorage.removeItem('cw_history'); localStorage.removeItem('cw_progress');
+        renderHistory();
+      }
+    }
+
+    function openFullPlayer() { document.getElementById('player-view').classList.add('open'); }
+    function closeFullPlayer() { document.getElementById('player-view').classList.remove('open'); }
+
+    applySettingsUI();
+    renderBooks();
+    if (settings.apiUrl) syncDrive(false);
+  </script>
+</body>
+</html>
